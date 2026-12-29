@@ -9,30 +9,41 @@
 <!-- @sky -->
 <canvas id="scene" aria-hidden="true"></canvas>
 <!-- @header -->
-<main id="main" class="quote contact">
-  <div class="wrap">
-    <div class="panel">
+<main id="main" class="contact">
+  <section class="desk">
+    <div class="hello">
       <h1>Tell us what needs doing</h1>
-      <form id="form">
-          <div class="row">
-            <label>Your name<input name="name" autocomplete="name" required></label>
-            <label>Town or suburb<input name="area" autocomplete="address-level2" required></label>
-          </div>
-          <fieldset>
-            <legend>Work you need</legend>
-            <div class="chips" id="chips"></div>
-          </fieldset>
-          <label>About the job<textarea name="details" rows="3"></textarea></label>
-          <button class="btn wa" type="submit">Open in WhatsApp</button>
-          <p class="hint">This opens WhatsApp with your message written out. You can attach photos before you send it.</p>
-        </form>
-      <div class="phones">
-          <span>Or call us</span>
-          <a href="tel:+27736747342">073 674 7342</a>
-          <a href="tel:+27618066953">061 806 6953</a>
-        </div>
+      <p>Fill in the job and the lights come on.</p>
     </div>
-  </div>
+    <form id="form" class="job">
+      <div class="row">
+        <label>Your name<input name="name" autocomplete="name" required></label>
+        <label>Town or suburb<input name="area" autocomplete="address-level2" required></label>
+      </div>
+      <fieldset>
+        <legend>Work you need</legend>
+        <div class="picks">
+              <label><input type="checkbox" name="service" value="Building"><span><img src="/stages/building.webp" alt="" width="800" height="640">Building</span></label>
+              <label><input type="checkbox" name="service" value="Roofing"><span><img src="/stages/roofing.webp" alt="" width="800" height="640">Roofing</span></label>
+              <label><input type="checkbox" name="service" value="Plastering"><span><img src="/stages/plastering.webp" alt="" width="800" height="640">Plastering</span></label>
+              <label><input type="checkbox" name="service" value="Skimming &amp; ceilings"><span><img src="/stages/skimming-ceilings.webp" alt="" width="800" height="640">Skimming & ceilings</span></label>
+              <label><input type="checkbox" name="service" value="Painting"><span><img src="/stages/painting.webp" alt="" width="800" height="640">Painting</span></label>
+              <label><input type="checkbox" name="service" value="Paving"><span><img src="/stages/paving.webp" alt="" width="800" height="640">Paving</span></label>
+              <label><input type="checkbox" name="service" value="Home renovations"><span><img src="/stages/renovations.webp" alt="" width="800" height="640">Renovations</span></label>
+              <label><input type="checkbox" name="service" value="Something else"><span><img class="other" src="/favicon.svg" alt="" width="64" height="72">Something else</span></label>
+        </div>
+      </fieldset>
+      <label>About the job <small>(optional)</small><textarea name="details" rows="3" aria-describedby="tip"></textarea></label>
+      <p class="tip" id="tip">Rough sizes in metres help us quote faster.</p>
+      <div class="chat">
+        <p>Your message</p>
+        <output id="preview" for="form"></output>
+      </div>
+      <button class="btn wa" type="submit">Open in WhatsApp</button>
+      <p class="tip">WhatsApp opens with this message ready. Add photos, then press send.</p>
+      <p class="sent" id="sent" role="status" hidden>WhatsApp should now be open. If it isn't, call <a href="tel:+27736747342">073 674 7342</a>.</p>
+    </form>
+  </section>
 </main>
 <!-- @footer -->
 </body>

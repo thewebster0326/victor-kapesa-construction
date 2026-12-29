@@ -163,6 +163,8 @@ export function createHouse(scene) {
   const white = std('#f4f3ef');
   const red = std('#c92424', { roughness: 0.5 });
   const glass = std('#9dbfe0', { roughness: 0.08, metalness: 0.35, emissive: '#ffa13d', emissiveIntensity: 0 });
+  // Three window groups that can be lit separately: front rooms, upstairs and sides, extension.
+  const panes = [glass, glass.clone(), glass.clone()];
 
   /* Plot */
   const plate = (w, d, r, h, mat, y) => {
@@ -215,15 +217,15 @@ export function createHouse(scene) {
   const uMain = uni(), uExt = uni(), lvMain = { value: 0 }, lvExt = { value: 0 };
   const coats = [];
   const windows = [], extWindows = [];
-  const dress = (defs, coat, mortar, units) => {
-    for (const def of defs) {
+  const dress = (defs, coat, mortar, units, group) => {
+    for (const [di, def] of defs.entries()) {
       const f = wallFrame(def);
       const core = new THREE.Mesh(slab(wallShape(def, { end: -0.02, hole: 0.015 }), T - 0.05), mortar);
       core.receiveShadow = true;
       const skin = new THREE.Mesh(slab(wallShape(def, { end: 0, hole: -0.025 }), T + 0.07), coat);
       skin.receiveShadow = true; coats.push(skin);
       f.add(core, skin);
-      for (const [a, b, c, d] of def.holes || []) {
+      for (const [hi, [a, b, c, d]] of (def.holes || []).entries()) {
         const w = b - a, h = d - c, unit = new THREE.Group();
         unit.position.set((a + b) / 2, c, 0);
         const door = c === 0 && w < 1.5;
@@ -235,7 +237,7 @@ export function createHouse(scene) {
           unit.add(box(w, fr, 0.12, alu, 0, fr / 2, 0));
           const n = Math.max(2, Math.round(w / 0.75));
           for (let i = 1; i < n; i++) unit.add(box(0.05, h, 0.09, alu, -w / 2 + (w * i) / n, h / 2, 0));
-          const pane = box(w - 0.1, h - 0.1, 0.03, glass, 0, h / 2, 0); pane.castShadow = false;
+          const pane = box(w - 0.1, h - 0.1, 0.03, panes[group(di, hi)], 0, h / 2, 0); pane.castShadow = false;
           unit.add(pane);
           if (c > 0) unit.add(box(w + 0.16, 0.07, 0.2, white, 0, -0.05, 0.14));
         }
@@ -244,8 +246,8 @@ export function createHouse(scene) {
       root.add(f);
     }
   };
-  dress(main, coatMaterial(uMain), mortarMaterial(lvMain), windows);
-  dress(ext, coatMaterial(uExt), mortarMaterial(lvExt), extWindows);
+  dress(main, coatMaterial(uMain), mortarMaterial(lvMain), windows, (di, hi) => (di === 0 && hi < 3 ? 0 : 1));
+  dress(ext, coatMaterial(uExt), mortarMaterial(lvExt), extWindows, () => 2);
 
   // Inside dividing wall, visible when the roof sheets are off.
   const uIn = { ...uMain, uPaint: { value: 0 }, uSwap: { value: 0 } };
@@ -402,8 +404,10 @@ export function createHouse(scene) {
       place(exRoof, span(e, 0.6, 0.8), EX.h + 0.12, 3);
       extWindows.forEach((w) => { const t = smooth(span(e, 0.76, 0.94)); w.visible = t > 0; w.scale.set(1, Math.max(t, 0.001), 1); });
       deck.children.forEach((m, i) => place(m, span(e, 0.8 + i * 0.01, 0.89 + i * 0.01), -0.04, 0.8));
-      glass.emissiveIntensity = s.dusk * 1.15;
-      const li = s.dusk * 14; lamps[0].intensity = li; lamps[1].intensity = li; lamps[2].intensity = li * 0.6;
+      const [front, upper, side, porch] = s.lights ?? [1, 1, 1, 1];
+      [front, upper, side].forEach((v, i) => { panes[i].emissiveIntensity = s.dusk * 1.15 * v; });
+      const li = s.dusk * 14;
+      lamps[0].intensity = li * front; lamps[1].intensity = li * side; lamps[2].intensity = li * 0.6 * porch;
     },
   };
 }

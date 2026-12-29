@@ -26,17 +26,27 @@ addEventListener('keydown', (e) => {
 // The bar tightens up once you leave the top of the page.
 const tighten = () => header.classList.toggle('solid', scrollY > 24);
 addEventListener('scroll', tighten, { passive: true }); tighten();
-if ($('#form')) {
-  const services = ['Building', 'Roofing', 'Plastering', 'Skimming', 'Ceilings', 'Painting', 'Paving', 'Home renovations'];
-  $('#chips').innerHTML = services.map((s) => `<label><input type="checkbox" name="service" value="${s}"><span>${s}</span></label>`).join('');
-  const asked = new URLSearchParams(location.search).get('service')?.split(',') ?? [];
-  $$('#chips input').forEach((i) => { i.checked = asked.includes(i.value); });
-  $('#form').addEventListener('submit', (e) => {
+// Contact page: each finished part of the form turns on some of the house lights.
+let lightsTo = [1, 1, 1, 1];
+const form = $('#form');
+if (form) {
+  const asked = new URLSearchParams(location.search).get('service');
+  $$('[name=service]', form).forEach((i) => { i.checked = i.value === asked; });
+  const compose = () => {
+    const f = new FormData(form), val = (k) => (f.get(k) ?? '').trim();
+    const jobs = f.getAll('service').map((j) => j.toLowerCase());
+    const list = jobs.length > 1 ? `${jobs.slice(0, -1).join(', ')} and ${jobs.at(-1)}` : jobs[0];
+    const [name, area, details] = ['name', 'area', 'details'].map(val);
+    const hello = ['Hi Victor', name && `, my name is ${name}`, area && `${name ? ' and' : ','} I'm in ${area}`, '.'].filter(Boolean).join('');
+    lightsTo = [name, area, jobs.length, details].map((v, i) => (v ? 1 : i === 3 ? 0.4 : 0));
+    return [hello, list && `I need a quote for: ${list}.`, details].filter(Boolean).join('\n');
+  };
+  const update = () => { $('#preview').textContent = compose(); };
+  form.addEventListener('input', update); update();
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const f = new FormData(e.target), jobs = f.getAll('service').join(', '), details = f.get('details').trim();
-    const text = [`Hi Victor, my name is ${f.get('name').trim()} and I'm in ${f.get('area').trim()}.`, jobs && `I need a quote for: ${jobs}.`, details].filter(Boolean).join('\n');
-    const url = `https://wa.me/27736747342?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank', 'noopener');
+    window.open(`https://wa.me/27736747342?text=${encodeURIComponent(compose())}`, '_blank', 'noopener');
+    $('#sent').hidden = false;
   });
 }
 if (!still && matchMedia('(hover: hover)').matches) $$('.photos figure, .gallery figure').forEach((f) => {
@@ -131,6 +141,7 @@ if (!gl) {
   addEventListener('pointermove', (e) => { if (drag) { spinTo = drag.from - (e.clientX - drag.x) * 0.006; } });
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { drag = null; });
 
+  const lights = lightsTo.map((v) => (form ? v * 0.99 : v));
   let swapT = 1;
   $$('.swatches button').forEach((b) => {
     b.style.setProperty('--c', b.dataset.c);
@@ -162,6 +173,12 @@ if (!gl) {
     if (swapT < 1) { swapT = Math.min(1, swapT + dt / 1.3); house.swap(null, swapT); dirty = true; }
 
     const state = sample(eased);
+    state.lights = lights;
+    lights.forEach((v, i) => {
+      if (v === lightsTo[i]) return;
+      const step = v + (lightsTo[i] - v) * (still ? 1 : 1 - Math.exp(-dt * 5));
+      lights[i] = Math.abs(lightsTo[i] - step) < 0.004 ? lightsTo[i] : step; dirty = true;
+    });
     if (intro < 1) {
       const p = (a, b) => smooth(clamp((intro - a) / (b - a)));
       Object.assign(state, { walls: p(0, 0.45), roof: p(0.3, 0.66), plaster: p(0.42, 0.68), skim: 1, ceil: p(0.45, 0.6), paint: p(0.58, 0.84), pave: p(0.55, 0.95), ext: p(0.5, 1) });
