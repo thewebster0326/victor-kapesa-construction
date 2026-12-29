@@ -20,6 +20,7 @@ const shared = {
       return html
         .replace(/<!-- @(\w+) -->/g, (_, n) => partial(n))
         .replace(`data-nav="${section}"`, `data-nav="${section}" aria-current="${here === `${section}/` ? 'page' : 'true'}"`)
+        .replace(`data-page="${here}"`, `data-page="${here}" aria-current="page"`)
         .replaceAll('{{root}}', root).replaceAll('{{url}}', SITE + here).replaceAll('{{site}}', SITE)
         .replaceAll('{{title}}', title).replaceAll('{{desc}}', desc);
     },

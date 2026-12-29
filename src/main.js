@@ -13,7 +13,19 @@ const mode = document.body.dataset.scene, home = mode === 'home', stage = home ?
 const menuBtn = $('.menu-btn'), header = $('.top');
 const setMenu = (open) => { header.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', open); menuBtn.textContent = open ? 'Close' : 'Menu'; };
 menuBtn.addEventListener('click', () => setMenu(!header.classList.contains('open')));
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && header.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
+const subBtn = $('.sub-btn'), subBox = $('.has-sub');
+const setSub = (open) => { subBox.classList.toggle('open', open); subBtn.setAttribute('aria-expanded', open); };
+subBtn.addEventListener('click', () => setSub(!subBox.classList.contains('open')));
+subBox.addEventListener('focusout', (e) => { if (!subBox.contains(e.relatedTarget)) setSub(false); });
+addEventListener('pointerdown', (e) => { if (!subBox.contains(e.target)) setSub(false); });
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (subBox.classList.contains('open')) { setSub(false); subBtn.focus(); }
+  if (header.classList.contains('open')) { setMenu(false); menuBtn.focus(); }
+});
+// The bar tightens up once you leave the top of the page.
+const tighten = () => header.classList.toggle('solid', scrollY > 24);
+addEventListener('scroll', tighten, { passive: true }); tighten();
 if ($('#form')) {
   const services = ['Building', 'Roofing', 'Plastering', 'Skimming', 'Ceilings', 'Painting', 'Paving', 'Home renovations'];
   $('#chips').innerHTML = services.map((s) => `<label><input type="checkbox" name="service" value="${s}"><span>${s}</span></label>`).join('');
@@ -62,11 +74,9 @@ function chrome(s, dusk) {
   document.documentElement.style.setProperty('--night', dusk);
   if (!home) {
     const pinned = document.body.classList.contains('fixed');
-    header.classList.toggle('solid', scrollY > (document.body.classList.contains('inner') ? vh - 80 : 20));
     return pinned || scrollY < vh;
   }
   const w = workEl.getBoundingClientRect(), qTop = quoteEl.getBoundingClientRect().top;
-  header.classList.toggle('solid', w.top < 70);
   rail.classList.toggle('on', s > 0.5 && w.top > vh - 60);
   railLinks.forEach((a, i) => a.style.setProperty('--f', clamp(s - i)));
   copies.forEach((c, i) => {
@@ -169,7 +179,6 @@ if (!gl) {
     sun.intensity = 3.2 - state.dusk * 2.75; sun.color.lerpColors(noon, moon, state.dusk);
     fill.intensity = 0.9 - state.dusk * 0.6; scene.environmentIntensity = 0.42 - state.dusk * 0.3;
     $('.mountain').style.setProperty('--my', `${clamp((state.el - 0.3) * 60, -3, 45)}vh`);
-    document.body.classList.toggle('dark', state.dusk > 0.5);
     gl.render(scene, camera);
   };
   requestAnimationFrame(frame);
