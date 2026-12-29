@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Dev only: renders the house at each stage, 2 across, for public/stages. See README. -->
+<style>body{margin:0;background:transparent}canvas{display:block}</style>
+<canvas id="c" width="1600" height="2560"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createHouse } from '/src/house.js';
+import { sample } from '/src/timeline.js';
+const gl = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true });
+gl.shadowMap.enabled = true; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1.25, 1, 200);
+scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.42;
+const sun = new THREE.DirectionalLight('#fff1d8', 3.2); sun.position.set(-7, 13, 11); sun.target.position.set(1.5, 0, 0); sun.castShadow = true;
+sun.shadow.mapSize.setScalar(2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -10, near: 1, far: 40 });
+scene.add(sun, sun.target, new THREE.HemisphereLight('#cfe0ff', '#b49a78', 0.9));
+const house = createHouse(scene); gl.setScissorTest(true);
+for (let i = 1; i < 8; i++) {
+  const s = sample(i), d = i === 4 ? 34 : 30.5, x = ((i - 1) % 2) * 800, y = 2560 - 640 * (Math.floor((i - 1) / 2) + 1);
+  house.apply(s);
+  cam.position.set(1.5 + Math.sin(s.az) * Math.cos(s.el) * d, 1.1 + Math.sin(s.el) * d, 1.2 + Math.cos(s.az) * Math.cos(s.el) * d); cam.lookAt(1.5, 1.1, 1.2);
+  gl.setViewport(x, y, 800, 640); gl.setScissor(x, y, 800, 640); gl.render(scene, cam);
+}
+</script>

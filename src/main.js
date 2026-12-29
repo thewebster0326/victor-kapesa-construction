@@ -1,23 +1,33 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createHouse } from './house.js';
+import { clamp, smooth, sample } from './timeline.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const smooth = (t) => t * t * (3 - 2 * t);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- Page: quote form, header, photo tilt ---------- */
-const services = ['Building', 'Roofing', 'Plastering', 'Skimming', 'Ceilings', 'Painting', 'Paving', 'Home renovations'];
-$('#chips').innerHTML = services.map((s) => `<label><input type="checkbox" name="service" value="${s}"><span>${s}</span></label>`).join('');
-$('#form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const f = new FormData(e.target), jobs = f.getAll('service').join(', '), details = f.get('details').trim();
-  const text = [`Hi Victor, my name is ${f.get('name').trim()} and I'm in ${f.get('area').trim()}.`, jobs && `I need a quote for: ${jobs}.`, details].filter(Boolean).join('\n');
-  const url = `https://wa.me/27736747342?text=${encodeURIComponent(text)}`;
-  window.open(url, '_blank', 'noopener');
-});
-if (!still && matchMedia('(hover: hover)').matches) $$('.photos figure').forEach((f) => {
+// "home" follows the scroll; a number holds the house at that stage of the timeline.
+const mode = document.body.dataset.scene, home = mode === 'home', stage = home ? 0 : Number(mode ?? 0);
+
+/* ---------- Page: menu, quote form, photo tilt ---------- */
+const menuBtn = $('.menu-btn'), header = $('.top');
+const setMenu = (open) => { header.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', open); menuBtn.textContent = open ? 'Close' : 'Menu'; };
+menuBtn.addEventListener('click', () => setMenu(!header.classList.contains('open')));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && header.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
+if ($('#form')) {
+  const services = ['Building', 'Roofing', 'Plastering', 'Skimming', 'Ceilings', 'Painting', 'Paving', 'Home renovations'];
+  $('#chips').innerHTML = services.map((s) => `<label><input type="checkbox" name="service" value="${s}"><span>${s}</span></label>`).join('');
+  const asked = new URLSearchParams(location.search).get('service')?.split(',') ?? [];
+  $$('#chips input').forEach((i) => { i.checked = asked.includes(i.value); });
+  $('#form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target), jobs = f.getAll('service').join(', '), details = f.get('details').trim();
+    const text = [`Hi Victor, my name is ${f.get('name').trim()} and I'm in ${f.get('area').trim()}.`, jobs && `I need a quote for: ${jobs}.`, details].filter(Boolean).join('\n');
+    const url = `https://wa.me/27736747342?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener');
+  });
+}
+if (!still && matchMedia('(hover: hover)').matches) $$('.photos figure, .gallery figure').forEach((f) => {
   f.addEventListener('pointermove', (e) => {
     const r = f.getBoundingClientRect();
     f.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
@@ -25,33 +35,6 @@ if (!still && matchMedia('(hover: hover)').matches) $$('.photos figure').forEach
   });
   f.addEventListener('pointerleave', () => { f.style.setProperty('--rx', '0deg'); f.style.setProperty('--ry', '0deg'); });
 });
-
-/* ---------- Timeline: what the house looks like at each section ---------- */
-const bare = { walls: 0, roof: 0, plaster: 0, skim: 0, ceil: 0, paint: 0, pave: 0, ext: 0, dusk: 0, scaf: 0 };
-const done = { walls: 1, roof: 1, plaster: 1, skim: 1, ceil: 1, paint: 1, pave: 1, ext: 1, dusk: 0, scaf: 0 };
-const cam = (az, el, dist, ty = 1.4) => ({ az, el, dist, ty });
-const keys = [
-  { at: 0, ...done, ...cam(0.62, 0.3, 28) },
-  { at: 0.42, ...bare, ...cam(0.72, 0.42, 26) },
-  { at: 1, ...bare, walls: 1, scaf: 1, ...cam(0.6, 0.3, 23) },
-  { at: 2, ...bare, walls: 1, scaf: 1, roof: 1, ...cam(0.95, 0.5, 24, 2) },
-  { at: 3, ...bare, walls: 1, scaf: 1, roof: 1, plaster: 1, ...cam(0.42, 0.2, 21, 1.9) },
-  { at: 4, ...bare, walls: 1, scaf: 1, roof: 0.4, plaster: 1, skim: 1, ceil: 0.62, ...cam(0.5, 0.92, 22, 2.3) },
-  { at: 5, ...done, pave: 0, ext: 0, ...cam(0.55, 0.24, 22, 1.7) },
-  { at: 6, ...done, ext: 0, ...cam(0.36, 0.44, 26, 1.7) },
-  { at: 7, ...done, ...cam(0.74, 0.3, 26.5) },
-  { at: 8, ...done, dusk: 1, ...cam(0.66, 0.24, 26) },
-  { at: 9, ...done, dusk: 1, ...cam(0.5, 0.2, 26) },
-];
-function sample(s) {
-  let i = keys.findIndex((k) => k.at > s);
-  if (i < 1) i = i === 0 ? 1 : keys.length - 1;
-  const a = keys[i - 1], b = keys[i], raw = clamp((s - a.at) / (b.at - a.at)), r = {};
-  // The build finishes a little before the section is centred, then holds while you read.
-  const work = clamp((raw - 0.06) / 0.8), move = smooth(raw);
-  for (const k in a) r[k] = a[k] + (b[k] - a[k]) * (k in cam(0, 0, 0) ? move : work);
-  return r;
-}
 
 const sections = $$('[data-stage]');
 let centres = [], vh = innerHeight;
@@ -65,6 +48,7 @@ function measure() {
   });
 }
 function position() {
+  if (!home) return stage;
   const y = scrollY + vh / 2;
   for (let i = centres.length - 1; i >= 0; i--) if (y >= centres[i]) {
     return i === centres.length - 1 ? i : i + (y - centres[i]) / (centres[i + 1] - centres[i]);
@@ -72,18 +56,23 @@ function position() {
   return 0;
 }
 
-const top = $('.top'), rail = $('.rail'), railLinks = $$('.rail a'), copies = $$('.stage .copy');
+const rail = $('.rail'), railLinks = $$('.rail a'), copies = $$('.stage .copy');
 const workEl = $('#work'), quoteEl = $('#quote');
 function chrome(s, dusk) {
+  document.documentElement.style.setProperty('--night', dusk);
+  if (!home) {
+    const pinned = document.body.classList.contains('fixed');
+    header.classList.toggle('solid', scrollY > (document.body.classList.contains('inner') ? vh - 80 : 20));
+    return pinned || scrollY < vh;
+  }
   const w = workEl.getBoundingClientRect(), qTop = quoteEl.getBoundingClientRect().top;
-  top.classList.toggle('solid', w.top < 70);
+  header.classList.toggle('solid', w.top < 70);
   rail.classList.toggle('on', s > 0.5 && w.top > vh - 60);
   railLinks.forEach((a, i) => a.style.setProperty('--f', clamp(s - i)));
   copies.forEach((c, i) => {
     const d = Math.abs(s - i), o = i === copies.length - 1 && s > i ? 1 : 1 - clamp((d - 0.3) / 0.16);
     c.style.opacity = o; c.style.visibility = o < 0.02 ? 'hidden' : 'visible';
   });
-  document.documentElement.style.setProperty('--night', dusk);
   return w.top > 0 || w.bottom < vh || qTop < vh;
 }
 
@@ -93,7 +82,7 @@ addEventListener('load', measure);
 document.fonts?.ready.then(measure);
 
 let gl;
-try { gl = new THREE.WebGLRenderer({ canvas: $('#scene'), alpha: true, antialias: true, powerPreference: 'high-performance' }); } catch { /* page still works without 3D */ }
+if ($('#scene')) try { gl = new THREE.WebGLRenderer({ canvas: $('#scene'), alpha: true, antialias: true, powerPreference: 'high-performance' }); } catch { /* page still works without 3D */ }
 
 if (!gl) {
   const tick = () => { const s = position(); chrome(s, sample(s).dusk); };
@@ -128,7 +117,7 @@ if (!gl) {
 
   // Drag sideways anywhere on the scene to turn the house.
   let drag = null;
-  addEventListener('pointerdown', (e) => { if (!e.target.closest('a,button,input,textarea,label,p,h1,h2,.work,.panel,header,footer')) drag = { x: e.clientX, from: spinTo }; });
+  addEventListener('pointerdown', (e) => { if (!e.target.closest('a,button,input,textarea,label,p,h1,h2,.work,.panel,.sheet,.cta,header,footer')) drag = { x: e.clientX, from: spinTo }; });
   addEventListener('pointermove', (e) => { if (drag) { spinTo = drag.from - (e.clientX - drag.x) * 0.006; } });
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { drag = null; });
 
@@ -143,13 +132,19 @@ if (!gl) {
   });
 
   // One opening moment: the house builds itself, unless the visitor has already scrolled.
-  let intro = still || scrollY > 40 ? 1 : 0, lastS = -1, prev = performance.now();
+  let intro = still || !home || scrollY > 40 ? 1 : 0, lastS = -1, prev = performance.now();
+  // Service pages play their own stage once on load, and again on request.
+  let run = home || still || stage === 0 || stage > 7 ? 1 : 0;
+  const from = stage === 1 ? 0.42 : stage - 1;
+  $('.replay')?.addEventListener('click', () => { run = 0; dirty = true; });
+  if (still) $('.replay')?.remove();
   const frame = (now) => {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     const target = position();
     eased = still ? target : eased + (target - eased) * (1 - Math.exp(-dt * 7));
     if (Math.abs(target - eased) < 0.0004) eased = target;
+    if (run < 1) { run = Math.min(1, run + dt / 4); eased = from + (stage - from) * run; }
     if (intro < 1) intro = scrollY > 40 ? 1 : Math.min(1, intro + dt / 5.2);
     if (!drag && Math.abs(target - lastS) > 0.002) spinTo *= 0.9;
     lastS = target;
